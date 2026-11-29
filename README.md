@@ -24,9 +24,9 @@
 |---|---|
 | Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 163 MB |
 | macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 177 MB |
-| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 182 MB |
+| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 183 MB |
 | Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 184 MB |
-| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 155 MB |
+| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 156 MB |
 
 These links always give the newest version. By downloading you agree to the [Terms](https://rodexai.dev/terms) and [Privacy Policy](https://rodexai.dev/privacy).
 
@@ -84,7 +84,26 @@ Free to start with 300 credits a month. Monthly plans (Starter, Pro, Max) are on
 
 Only the one for your computer, from the table above. The other files on the [Releases](https://github.com/imqlx/rodex-releases/releases) page (`.update`, `latest.json`, `.lock.json`) are what Rodex downloads by itself when it updates.
 
-## What's new (current version: 1.0.34)
+## What's new (current version: 1.0.35)
+
+**1.0.35** · Nov 29, 2026
+- Boss mode: give Rodex a doc or a list with /boss and it plans the update, runs teams of chats and keeps them working until it's done
+- Google Docs, Sheets and Slides links in a message are read automatically
+- Auto mode can now pick Grok and Gemini
+- Clear steps when Roblox refuses a mesh upload because a Studio beta setting is off
+- Rodex makes GIFs of what it builds (effects, animations, UI) and reviews them frame by frame
+- Ask Rodex right from the Studio panel
+- Policy check (/policy) looks for things Roblox's rules don't allow
+- A/B tests and live configs for your game (/experiment)
+- Playtest replays: scrub back to the moment a test failed
+- Schedules (/schedule) run jobs on their own, like a nightly check
+- Snapshot debugger in the Editor: breakpoints (F9) show values without freezing the game
+- Chats on the same place take turns playtesting instead of waiting on each other
+- Boss mode: better team reports and quicker testing
+- Studio no longer says Rodex is not responding on big places
+- Up to 12 helpers at once
+- Game thumbnail making is paused while it gets better
+- Tidier chat steps
 
 **1.0.34** · Nov 22, 2026
 - Editor: a full code editor tab with Explorer, Properties, Output, AI autocomplete and Rodex beside your code
@@ -124,8 +143,5 @@ Only the one for your computer, from the table above. The other files on the [Re
 **1.0.30** · Nov 11, 2026
 - Shared chats no longer stay stuck on 'replying' after a reply finishes when a screenshot upload hangs
 - Send and Stop work again in that case
-
-**1.0.29** · Nov 11, 2026
-- Chats keep working when rodexai.dev has trouble checking credits
 
 [All versions](https://github.com/imqlx/rodex-releases/releases)
