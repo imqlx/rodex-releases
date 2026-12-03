@@ -84,7 +84,28 @@ Free to start with 300 credits a month. Monthly plans (Starter, Pro, Max) are on
 
 Only the one for your computer, from the table above. The other files on the [Releases](https://github.com/imqlx/rodex-releases/releases) page (`.update`, `latest.json`, `.lock.json`) are what Rodex downloads by itself when it updates.
 
-## What's new (current version: 1.0.35)
+## What's new (current version: 1.0.36)
+
+**1.0.36** · Dec 2, 2026
+- Weave works inside the code editor: see teammates' cursors, works with Team Create
+- Item and pass icons are made as AI art, with your game's models as reference
+- Add links to asset sites (sounds, textures) next to your asset folders
+- Updates no longer restart Rodex while its window is open
+- Rodex no longer opens by itself when Claude starts
+- Fixes for chats that got stuck
+- /replicate cleans up its files when it's done
+- Better image generation
+- Advisor: a second, stronger AI checks your chat's approach (/advisor)
+- /compact and /clear keep long chats small
+- Smarter Auto mode picks the right model for each job
+- Helpers can run on another AI or model, and start helpers of their own
+- Your Anthropic API key can take over when your Claude plan hits its limit
+- See how fast you're using your AI plan this week, and when it runs out
+- Rodex learns your taste in UI, animation and effects
+- Save scripts to your own library and reuse them
+- Export and import your Rodex setup
+- Better VFX and PBR textures
+- Game thumbnails are back: Rodex stages the shot in Studio, then ChatGPT finishes it
 
 **1.0.35** · Nov 29, 2026
 - Boss mode: give Rodex a doc or a list with /boss and it plans the update, runs teams of chats and keeps them working until it's done
@@ -139,9 +160,5 @@ Only the one for your computer, from the table above. The other files on the [Re
 - Settings → Storage shows what Rodex keeps on your PC and clears old screenshots and caches (screenshots older than 30 days go by themselves)
 - Models from Blender are checked for flickering faces (z-fighting) before they're imported
 - Update Countdown: the hourglass and label share one outline, shadow and glow
-
-**1.0.30** · Nov 11, 2026
-- Shared chats no longer stay stuck on 'replying' after a reply finishes when a screenshot upload hangs
-- Send and Stop work again in that case
 
 [All versions](https://github.com/imqlx/rodex-releases/releases)
