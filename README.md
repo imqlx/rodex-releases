@@ -22,11 +22,11 @@
 
 | Platform | Download |
 |---|---|
-| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 162 MB |
-| macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 177 MB |
-| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 182 MB |
-| Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 183 MB |
-| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 155 MB |
+| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 163 MB |
+| macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 178 MB |
+| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 183 MB |
+| Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 185 MB |
+| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 156 MB |
 
 These links always give the newest version. By downloading you agree to the [Terms](https://rodexai.dev/terms) and [Privacy Policy](https://rodexai.dev/privacy).
 
@@ -84,7 +84,31 @@ Free to start with 300 credits a month. Monthly plans (Starter, Pro, Max) are on
 
 Only the one for your computer, from the table above. The other files on the [Releases](https://github.com/imqlx/rodex-releases/releases) page (`.update`, `latest.json`, `.lock.json`) are what Rodex downloads by itself when it updates.
 
-## What's new (current version: 1.0.38)
+## What's new (current version: 1.0.39)
+
+**1.0.39** · Dec 8, 2026
+- Rodex fetches a missing renderer file by itself
+- starts when its Studio port is busy
+- Boss mode gets a full board with teams, a timeline and limits
+- Cutscene Lab and Security tools
+- a prompt library with /prompts
+- change your keyboard shortcuts in Settings
+- run several slash commands side by side
+- your own slash commands
+- translate your game with /localize
+- anti-exploit kit with /antiexploit
+- a new player playtester with /newplayer
+- place optimizer with /optimizebuild
+- experience subscriptions in Passes, Products & Badges
+- helpers can start helpers, and Rodex can make agents for you
+- faster startup and a reworked model menu
+- uses less of your AI plan
+- Studio keeps answering during long scripts and says why it timed out
+- shared projects keep syncing when they get full
+- Update Countdown keeps going with your PC off
+- an easy switch to Weave from Rojo or Argon
+- fewer antivirus false alarms
+- local models and Grok are off for now
 
 **1.0.38** · Dec 5, 2026
 - Lighter Studio plugin and Blender tools
@@ -150,15 +174,5 @@ Only the one for your computer, from the table above. The other files on the [Re
 - FigCraft support for UI designs
 - Drag files anywhere onto Rodex to attach them
 - Fixes for queued messages, /replicate and skills
-
-**1.0.33** · Nov 18, 2026
-- Skills: 80+ playbooks Rodex now picks on its own, with reference pictures
-- Knowledge vault galaxy browser and Open in Obsidian
-- Your own skill packs from a folder, zip or GitHub link
-- Help improve Rodex (asked once per game, nothing of your game leaves your PC)
-- Knowledge vault downloads on its own, so updates are much smaller
-- Rodex brings its own Python when a skill needs one
-- Buddy fixes: saved position, speech bubble no longer floats alone
-- Fixed overlapping text in questions
 
 [All versions](https://github.com/imqlx/rodex-releases/releases)
