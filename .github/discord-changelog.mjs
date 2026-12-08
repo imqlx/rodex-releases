@@ -5,12 +5,18 @@
 //
 // Env: TAG (v1.2.3), DISCORD_WEBHOOK (secret), GITHUB_REPOSITORY, GH_TOKEN,
 // optional DISCORD_PING_ROLE (role id to mention, e.g. Updates), DRY_RUN=1
-// prints the payload instead of sending it.
+// prints the payload instead of sending it, EVENT (github.event_name).
+//
+// The admin panel's Publish has a "Post in Discord" switch: off, release.js
+// puts NO_DISCORD in the release text and the automatic run skips it. Running
+// the workflow by hand with a tag posts it anyway.
 
 const repo = process.env.GITHUB_REPOSITORY || 'imqlx/rodex-releases';
 const tag = process.env.TAG || '';
 const dry = process.env.DRY_RUN === '1';
 const hook = process.env.DISCORD_WEBHOOK || '';
+const NO_DISCORD = '<!-- rodex:no-discord -->';
+const byHand = process.env.EVENT === 'workflow_dispatch';
 const pingRole = /^\d{17,20}$/.test(process.env.DISCORD_PING_ROLE || '') ? process.env.DISCORD_PING_ROLE : '';
 
 const BLUE = 0x0165fd;
@@ -60,6 +66,7 @@ async function main() {
   if (!/^v\d+\.\d+\.\d+/.test(tag)) return console.log(`skip: ${tag || '(no tag)'} is not a version release`);
   const rel = await gh(`/repos/${repo}/releases/tags/${tag}`);
   if (rel.draft || rel.prerelease) return console.log(`skip: ${tag} is a draft or prerelease`);
+  if (!byHand && String(rel.body || '').includes(NO_DISCORD)) return console.log(`skip: ${tag} was published with the Discord post switched off`);
   const asset = (rel.assets || []).find((a) => a.name === 'latest.json');
   if (!asset) return console.log(`skip: ${tag} has no latest.json`);
   const m = await (await fetch(asset.browser_download_url)).json();
