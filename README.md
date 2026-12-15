@@ -22,9 +22,9 @@
 
 | Platform | Download |
 |---|---|
-| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 163 MB |
+| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 164 MB |
 | macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 178 MB |
-| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 183 MB |
+| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 184 MB |
 | Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 185 MB |
 | Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 156 MB |
 
@@ -84,7 +84,26 @@ Free to start with 300 credits a month. Monthly plans (Starter, Pro, Max) are on
 
 Only the one for your computer, from the table above. The other files on the [Releases](https://github.com/imqlx/rodex-releases/releases) page (`.update`, `latest.json`, `.lock.json`) are what Rodex downloads by itself when it updates.
 
-## What's new (current version: 1.0.39)
+## What's new (current version: 1.0.40)
+
+**1.0.40** · Dec 15, 2026
+- Fixed Claude chats failing with "Invalid API key" after signing in
+- Rodex skips an API key Claude refuses and uses your Claude login instead
+- /newplayer no longer gets stuck walking into walls and follows arrows and tutorial text
+- /newplayer only blames your code when it finds the broken line
+- ChatGPT: Astra is now the strongest pick and Sol the everyday one, also in Auto mode and for images
+- Fixed the mention and slash command popup sliding in from the side
+- Fixed /compact: it works in every chat, keeps what you asked for and shows its summary
+- New /autocompact: type /autocompact 40 and Rodex compacts your chats by itself at 40% context
+- New /trailers: Rodex makes a trailer video for your game
+- Rodex reads GIFs and other animated pictures frame by frame
+- Add your own skill packs, from Settings or by asking in a chat
+- Queued prompts and half-typed messages come back after a crash, restart or update
+- Required updates can wait until your chat is finished
+- Replies are no longer cut off while the AI is still thinking
+- Playtests that can't connect stop by themselves and say why
+- Right-click a day in the chat list to delete its chats
+- ChatGPT: the new GPT-6.3 Astra and GPT-6.2 Sol are the picks in Auto mode, for images and in Thumbnail Studio
 
 **1.0.39** · Dec 8, 2026
 - Rodex fetches a missing renderer file by itself
@@ -163,16 +182,5 @@ Only the one for your computer, from the table above. The other files on the [Re
 - Up to 12 helpers at once
 - Game thumbnail making is paused while it gets better
 - Tidier chat steps
-
-**1.0.34** · Nov 22, 2026
-- Editor: a full code editor tab with Explorer, Properties, Output, AI autocomplete and Rodex beside your code
-- Place checkpoints: go back to how your place was before any reply (Edit → Place checkpoints or /checkpoints)
-- /map builds whole maps in Blender for your game
-- Add your own notes, pictures and folders to a knowledge vault and Rodex sorts them
-- Only look at one knowledge vault when you want
-- Write your own skills in Settings, checked and kept safe
-- FigCraft support for UI designs
-- Drag files anywhere onto Rodex to attach them
-- Fixes for queued messages, /replicate and skills
 
 [All versions](https://github.com/imqlx/rodex-releases/releases)
