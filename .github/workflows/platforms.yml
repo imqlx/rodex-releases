@@ -1,12 +1,18 @@
-# Builds Rodex's macOS and Linux installers on GitHub's runners.
+# Builds Rodex's macOS and Linux installers and code updates on GitHub's runners.
 #
 # scripts/release.js (in the Rodex source repo) pushes this file to the public
-# releases repo and starts it. The source itself never comes here: each build
-# starts from the release's code bundle (rodex-<version>.update, the same
-# signed bundle installs update from) and its npm lockfile, both checked
-# against the SHA-256 release.js passes in.
+# releases repo and starts it. The code comes here only encrypted: a draft
+# asset <stem>.src (scripts/source-box.js, AES-256-GCM, key = the repository
+# secret RODEX_SOURCE_KEY) holding the prepared JavaScript. Each build decrypts
+# it on its runner and compiles the main process to V8 bytecode there, since
+# bytecode only runs on the kind of machine that made it. What comes out holds
+# no JavaScript of Rodex's main process. release.js deletes the .src asset as
+# soon as the run is over.
 #
-#   mode=build    build the installers and upload them to the (draft) release
+#   mode=build    installers and code updates, uploaded to the draft
+#   mode=bundles  only the code updates (code-only releases and hotfixes)
+#   mode=installers  only the installers, for a release that's already public
+#                 (its code updates are live, so they're left alone)
 #   mode=promote  copy a published release's installers to the fixed "setup"
 #                 release under their stable names (Rodex-mac-arm64.dmg, …)
 #
@@ -15,17 +21,21 @@
 # are signed with that Developer ID and notarized. Without them they're
 # ad-hoc signed (they run; macOS asks once in Privacy & Security).
 #
-# Trust: `npm ci` and electron-builder run third-party install scripts, so the
-# build jobs get a read-only token and no GH_TOKEN, and only the Mac build
-# step sees the Apple secrets. Only `fetch` and `upload` can write to the
-# releases, and they run no npm code:
-#   fetch   downloads the bundle and lockfile from the draft (drafts need write
-#           access to see) and hands them on as an artifact
-#   build   builds each platform; its installers go on as build-<name>, and
-#           their SHA-256, taken right after electron-builder, as sums-<name>
-#   upload  checks the installers against those sums and puts them on the
+# Trust: electron-builder and its packages are other people's code, so the
+# build jobs get a read-only token and no GH_TOKEN, only the Mac build step
+# sees the Apple secrets, and only the two steps that decrypt see
+# RODEX_SOURCE_KEY. Only `fetch` and `upload` can write to the releases, and
+# they run no npm code:
+#   fetch   asks GitHub for the draft asset's download link (drafts need write
+#           access to see; the link works for 30 minutes) and hands it on
+#           encrypted with the same key, plus the lockfile as an artifact.
+#           The source pack itself never becomes an artifact.
+#   build   builds each platform; its files go on as build-<name>, and their
+#           SHA-256, taken right after each was made, as sums-<name>
+#   upload  checks the files against those sums and puts them on the
 #           release; release.js checks the release assets against the same
-#           sums (run artifacts can't be replaced) before it signs them
+#           sums (run artifacts can't be replaced), and every code update file
+#           by file against its own tree, before it signs them
 # Actions are pinned by commit.
 name: Platform installers
 
@@ -34,25 +44,40 @@ on:
     inputs:
       tag:
         type: string
-        description: Release tag (v1.0.0)
+        description: Release tag (v1.0.0, or hotfix-1.0.0-1)
         required: true
       version:
         type: string
         description: Version (1.0.0)
         required: true
-      bundle_sha256:
+      stem:
         type: string
-        description: SHA-256 of rodex-<version>.update
+        description: Start of the code updates' file names (rodex-1.0.0, or rodex-1.0.0-h1)
+        required: false
+        default: ''
+      src_asset:
+        type: string
+        description: Release asset id of the encrypted source pack
+        required: false
+        default: ''
+      src_sha256:
+        type: string
+        description: SHA-256 of the encrypted source pack
+        required: false
+        default: ''
+      lock_asset:
+        type: string
+        description: Release asset id of the npm lockfile
         required: false
         default: ''
       lock_sha256:
         type: string
-        description: SHA-256 of rodex-<version>.lock.json
+        description: SHA-256 of the npm lockfile
         required: false
         default: ''
       mode:
         type: string
-        description: build, promote or mac-install-test
+        description: build, bundles, installers, promote or mac-install-test
         required: false
         default: build
       script_b64:
@@ -67,40 +92,126 @@ permissions: {}
 concurrency:
   group: platforms-${{ inputs.tag }}-${{ inputs.mode }}
 
+env:
+  # The reader of scripts/source-box.js. It prints no link, key or content.
+  #   link <out>          this draft asset's download link, encrypted (GH_TOKEN)
+  #   fetch <file> <dir>  downloads the source pack through that link, checks it and
+  #                       takes only package.json out, for npm ci
+  #   open <file> <dir>   unpacks all of it (core/update-bundle.js format)
+  BOX: |
+    const fs = require("fs"), path = require("path"), zlib = require("zlib"), crypto = require("crypto");
+    const MAGIC = Buffer.from("RDXSRC1\0", "latin1");
+    const stop = (why) => { console.log("::error::" + why); process.exit(1); };
+    const hex = String(process.env.RODEX_SOURCE_KEY || "").trim();
+    if (!/^[a-f0-9]{64}$/i.test(hex)) stop("The secret RODEX_SOURCE_KEY is missing or isn't 64 hex characters. On the release PC: npm run release -- source-key");
+    const key = Buffer.from(hex, "hex");
+    const { STEM, SRC_ASSET, SRC_SHA, LINK } = process.env;
+    const seal = (buf, label) => {
+      const nonce = crypto.randomBytes(12), c = crypto.createCipheriv("aes-256-gcm", key, nonce);
+      c.setAAD(Buffer.from(label));
+      const body = Buffer.concat([c.update(buf), c.final()]);
+      return Buffer.concat([MAGIC, nonce, c.getAuthTag(), body]);
+    };
+    const open = (box, label) => {
+      if (box.length < 36 || !box.subarray(0, 8).equals(MAGIC)) stop("not a Rodex source pack");
+      const d = crypto.createDecipheriv("aes-256-gcm", key, box.subarray(8, 20), { authTagLength: 16 });
+      d.setAAD(Buffer.from(label));
+      d.setAuthTag(box.subarray(20, 36));
+      try { return Buffer.concat([d.update(box.subarray(36)), d.final()]); } catch { stop("RODEX_SOURCE_KEY isn't the key this release was encrypted with (or the file is damaged)."); }
+    };
+    const unpack = (box, dir, want) => {
+      const raw = zlib.gunzipSync(open(box, "source " + STEM));
+      const n = raw.readUInt32LE(0);
+      const { files } = JSON.parse(raw.subarray(4, 4 + n).toString("utf8"));
+      const root = path.resolve(dir);
+      let at = 4 + n;
+      for (const [rel, size] of files) {
+        const to = path.resolve(root, rel);
+        if (!to.startsWith(root + path.sep)) stop("bad path in the source pack");
+        if (!want || want === rel) {
+          fs.mkdirSync(path.dirname(to), { recursive: true });
+          fs.writeFileSync(to, raw.subarray(at, at + size));
+        }
+        at += size;
+      }
+      if (at !== raw.length) stop("the source pack is damaged");
+      const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+      if (pkg.version !== process.env.VERSION) stop("the source pack is version " + pkg.version);
+      console.log("unpacked " + (want || files.length + " files") + " of Rodex " + pkg.version);
+    };
+    const [cmd, a, b] = process.argv.slice(2);
+    (async () => {
+      if (cmd === "link") {
+        const r = await fetch("https://api.github.com/repos/" + process.env.GITHUB_REPOSITORY + "/releases/assets/" + SRC_ASSET, { redirect: "manual", headers: { authorization: "Bearer " + process.env.GH_TOKEN, accept: "application/octet-stream", "user-agent": "rodex-release" } });
+        const to = r.headers.get("location");
+        if (!to || new URL(to).protocol !== "https:") stop("GitHub gave no download link for the source pack (" + r.status + ")");
+        fs.appendFileSync(a, "link=" + seal(Buffer.from(to), "link " + STEM).toString("base64") + "\n");
+      } else if (cmd === "fetch") {
+        const r = await fetch(open(Buffer.from(LINK || "", "base64"), "link " + STEM).toString("utf8"), { headers: { "user-agent": "rodex-release" } });
+        if (!r.ok) stop("The source pack's download link answered " + r.status + " (links last 30 minutes; run the whole workflow again).");
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (crypto.createHash("sha256").update(buf).digest("hex") !== SRC_SHA) stop("the source pack doesn't match its SHA-256");
+        fs.writeFileSync(a, buf);
+        unpack(buf, b, "package.json");
+      } else if (cmd === "open") {
+        unpack(fs.readFileSync(a), b);
+      } else stop("unknown command");
+    })().catch((e) => stop("source pack: " + ((e && e.cause && e.cause.code) || (e && e.name) || "failed")));
+
 jobs:
   fetch:
-    if: inputs.mode == 'build'
+    if: inputs.mode == 'build' || inputs.mode == 'bundles' || inputs.mode == 'installers'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      link: ${{ steps.link.outputs.link }}
     env:
-      GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
       VERSION: ${{ inputs.version }}
-      BUNDLE_SHA: ${{ inputs.bundle_sha256 }}
+      STEM: ${{ inputs.stem }}
+      SRC_ASSET: ${{ inputs.src_asset }}
+      SRC_SHA: ${{ inputs.src_sha256 }}
+      LOCK_ASSET: ${{ inputs.lock_asset }}
       LOCK_SHA: ${{ inputs.lock_sha256 }}
     steps:
       - name: Check the inputs
         run: |
-          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "bad tag"; exit 1; }
-          [ "$TAG" = "v$VERSION" ] || { echo "tag and version differ"; exit 1; }
-          echo "$BUNDLE_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "bad bundle hash"; exit 1; }
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "bad version"; exit 1; }
+          fix="${TAG#hotfix-$VERSION-}"
+          if [ "$TAG" = "v$VERSION" ]; then want="rodex-$VERSION"
+          elif [ "$fix" != "$TAG" ] && echo "$fix" | grep -Eq '^[0-9]{1,6}$'; then want="rodex-$VERSION-h$fix"
+          else echo "tag and version differ"; exit 1; fi
+          [ "$STEM" = "$want" ] || { echo "bad file name start"; exit 1; }
+          echo "$SRC_ASSET $LOCK_ASSET" | grep -Eq '^[0-9]+ [0-9]+$' || { echo "bad asset id"; exit 1; }
+          echo "$SRC_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "bad source hash"; exit 1; }
           echo "$LOCK_SHA" | grep -Eq '^[0-9a-f]{64}$' || { echo "bad lock hash"; exit 1; }
 
-      - name: Fetch the code bundle
+      - name: Fetch the lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dl
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dl --pattern "rodex-$VERSION.update" --pattern "rodex-$VERSION.lock.json"
-          echo "$BUNDLE_SHA  dl/rodex-$VERSION.update" | shasum -a 256 -c -
-          echo "$LOCK_SHA  dl/rodex-$VERSION.lock.json" | shasum -a 256 -c -
+          gh api -H "Accept: application/octet-stream" "/repos/$GITHUB_REPOSITORY/releases/assets/$LOCK_ASSET" > dl/package-lock.json
+          echo "$LOCK_SHA  dl/package-lock.json" | shasum -a 256 -c -
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: source
-          path: dl/
+          name: lockfile
+          path: dl/package-lock.json
           if-no-files-found: error
           retention-days: 1
+
+      # Last, so the builds get as much of the link's 30 minutes as possible.
+      - name: Get the source pack's link
+        id: link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RODEX_SOURCE_KEY: ${{ secrets.RODEX_SOURCE_KEY }}
+        run: |
+          printf '%s' "$BOX" > "$RUNNER_TEMP/box.cjs"
+          node "$RUNNER_TEMP/box.cjs" link "$GITHUB_OUTPUT"
 
   build:
     needs: fetch
@@ -110,66 +221,66 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: mac-arm64, os: macos-15, target: mac, arch: arm64, node_arch: arm64 }
-          # The x64 Node runs under Rosetta, so npm installs the Intel builds of native packages.
-          - { name: mac-x64, os: macos-15, target: mac, arch: x64, node_arch: x64 }
-          - { name: linux-x64, os: ubuntu-24.04, target: linux, arch: x64, node_arch: x64 }
+          - { name: mac-arm64, os: macos-15, target: mac, arch: arm64 }
+          # The x64 Node runs under Rosetta, and npm_config_arch below makes
+          # Electron's installer fetch the Intel build (under Rosetta it takes
+          # the arm64 one by itself, whose bytecode an Intel Mac refuses).
+          # scripts/bytecode.js stops when the wrong one ran.
+          - { name: mac-x64, os: macos-15, target: mac, arch: x64 }
+          - { name: linux-x64, os: ubuntu-24.04, target: linux, arch: x64 }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       VERSION: ${{ inputs.version }}
-      BUNDLE_SHA: ${{ inputs.bundle_sha256 }}
+      STEM: ${{ inputs.stem }}
+      SRC_SHA: ${{ inputs.src_sha256 }}
       LOCK_SHA: ${{ inputs.lock_sha256 }}
+      npm_config_arch: ${{ matrix.arch }}
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: source
-          path: dl
-
-      - name: Check the code bundle
-        run: |
-          echo "$BUNDLE_SHA  dl/rodex-$VERSION.update" | shasum -a 256 -c -
-          echo "$LOCK_SHA  dl/rodex-$VERSION.lock.json" | shasum -a 256 -c -
-
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-          architecture: ${{ matrix.node_arch }}
+          architecture: ${{ matrix.arch }}
 
-      # The bundle format of core/update-bundle.js: gzip of u32 header length,
-      # header JSON ({ files: [[path, size], …] }), then the files' bytes.
-      - name: Unpack
+      # First, while the link is fresh. Still encrypted on disk.
+      - name: Fetch the source pack
+        env:
+          RODEX_SOURCE_KEY: ${{ secrets.RODEX_SOURCE_KEY }}
+          LINK: ${{ needs.fetch.outputs.link }}
         run: |
-          mkdir -p app
-          node -e '
-            const fs = require("fs"), path = require("path"), zlib = require("zlib");
-            const raw = zlib.gunzipSync(fs.readFileSync(process.argv[1]));
-            const n = raw.readUInt32LE(0);
-            const { files } = JSON.parse(raw.subarray(4, 4 + n).toString("utf8"));
-            const root = path.resolve("app");
-            let at = 4 + n;
-            for (const [rel, size] of files) {
-              const to = path.resolve(root, rel);
-              if (!to.startsWith(root + path.sep)) throw new Error("bad path in bundle: " + rel);
-              fs.mkdirSync(path.dirname(to), { recursive: true });
-              fs.writeFileSync(to, raw.subarray(at, at + size));
-              at += size;
-            }
-            if (at !== raw.length) throw new Error("the bundle is damaged");
-            const pkg = JSON.parse(fs.readFileSync("app/package.json", "utf8"));
-            if (pkg.version !== process.env.VERSION) throw new Error("bundle is version " + pkg.version);
-            if (!fs.existsSync("app/core/platform.js")) throw new Error("Rodex " + pkg.version + " predates the macOS and Linux builds");
-            console.log("unpacked " + files.length + " files of Rodex " + pkg.version);
-          ' "dl/rodex-$VERSION.update"
-          cp "dl/rodex-$VERSION.lock.json" app/package-lock.json
+          printf '%s' "$BOX" > "$RUNNER_TEMP/box.cjs"
+          node "$RUNNER_TEMP/box.cjs" fetch "$RUNNER_TEMP/source.box" app
 
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: lockfile
+          path: app
+
+      # Before the source is decrypted, so nothing of npm's runs next to it yet.
       - name: Install dependencies
         working-directory: app
-        run: npm ci --no-audit --no-fund --ignore-scripts
+        run: |
+          echo "$LOCK_SHA  package-lock.json" | shasum -a 256 -c -
+          npm ci --no-audit --no-fund --ignore-scripts
+          node node_modules/electron/install.js
+
+      - name: Decrypt the source
+        env:
+          RODEX_SOURCE_KEY: ${{ secrets.RODEX_SOURCE_KEY }}
+        run: |
+          node "$RUNNER_TEMP/box.cjs" open "$RUNNER_TEMP/source.box" app
+          rm -f "$RUNNER_TEMP/source.box"
+
+      - name: Compile the code update
+        working-directory: app
+        run: |
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/sums"
+          node scripts/compile-tree.js bundle "$RUNNER_TEMP/out/$STEM-${{ matrix.name }}.update"
+          (cd "$RUNNER_TEMP/out" && shasum -a 256 "$STEM-${{ matrix.name }}.update") | tee "$RUNNER_TEMP/sums/SHA256SUMS-${{ matrix.name }}.txt"
 
       - name: Build (macOS)
-        if: matrix.target == 'mac'
+        if: matrix.target == 'mac' && inputs.mode != 'bundles'
         working-directory: app
         env:
           CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
@@ -194,22 +305,23 @@ jobs:
             cat > build/signed.js <<'JS'
           const base = require('../package.json').build;
           const { identity, ...mac } = base.mac;
-          module.exports = { ...base, mac: { ...mac, hardenedRuntime: true, entitlements: 'build/entitlements.mac.plist', entitlementsInherit: 'build/entitlements.mac.plist', notarize: true } };
+          module.exports = { ...base, afterPack: 'scripts/compile-tree.js', mac: { ...mac, hardenedRuntime: true, entitlements: 'build/entitlements.mac.plist', entitlementsInherit: 'build/entitlements.mac.plist', notarize: true } };
           JS
             npx electron-builder --config build/signed.js --mac dmg --${{ matrix.arch }} --publish never
           else
             # Unset secrets arrive as empty strings, and an empty CSC_LINK reads as a certificate path.
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --${{ matrix.arch }} --publish never
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --${{ matrix.arch }} -c.afterPack=scripts/compile-tree.js --publish never
           fi
 
       - name: Build (Linux)
-        if: matrix.target == 'linux'
+        if: matrix.target == 'linux' && inputs.mode != 'bundles'
         working-directory: app
-        run: npx electron-builder --linux AppImage deb --x64 --publish never
+        run: npx electron-builder --linux AppImage deb --x64 -c.afterPack=scripts/compile-tree.js --publish never
 
       # Straight after the build, before the smoke test runs the app.
       - name: Hash the installers
+        if: inputs.mode != 'bundles'
         working-directory: app/release
         run: |
           if [ "${{ matrix.target }}" = mac ]; then
@@ -217,14 +329,27 @@ jobs:
           else
             files="Rodex-$VERSION-linux-x86_64.AppImage Rodex-$VERSION-linux-amd64.deb"
           fi
-          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/sums"
           ls -la $files
           cp $files "$RUNNER_TEMP/out/"
-          (cd "$RUNNER_TEMP/out" && shasum -a 256 $files) | tee "$RUNNER_TEMP/sums/SHA256SUMS-${{ matrix.name }}.txt"
+          (cd "$RUNNER_TEMP/out" && shasum -a 256 $files) | tee -a "$RUNNER_TEMP/sums/SHA256SUMS-${{ matrix.name }}.txt"
           { echo '### ${{ matrix.name }}'; echo '```'; cat "$RUNNER_TEMP/sums/SHA256SUMS-${{ matrix.name }}.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      # Nothing after this needs the JavaScript.
+      - name: Remove the source
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/source.box" app/app app/core app/bin app/plugin app/ui app/scripts
+
+      # What ships must hold the bytecode, and no JavaScript main process.
+      - name: Check nothing readable is packaged
+        if: inputs.mode != 'bundles'
+        working-directory: app/release
+        run: |
+          res=$(ls -d mac*/Rodex.app/Contents/Resources/app linux-unpacked/resources/app 2>/dev/null | head -1)
+          [ -f "$res/app/main.bundle.jsc" ] && [ -f "$res/app/compiled.json" ] || { echo "no bytecode in the package"; exit 1; }
+          for f in app/main.js app/main.bundle.js app/prepared.json core/updater.js; do [ ! -e "$res/$f" ] || { echo "$f is in the package"; exit 1; }; done
+
       - name: Check the Mac app starts
-        if: matrix.target == 'mac'
+        if: matrix.target == 'mac' && inputs.mode != 'bundles'
         working-directory: app/release
         run: |
           APP=$(ls -d mac*/Rodex.app | head -1)
@@ -234,7 +359,7 @@ jobs:
           grep -q "SMOKE errors: none" smoke.txt
 
       - name: Check the Linux app starts
-        if: matrix.target == 'linux'
+        if: matrix.target == 'linux' && inputs.mode != 'bundles'
         working-directory: app/release
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
@@ -267,6 +392,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ inputs.tag }}
       VERSION: ${{ inputs.version }}
+      STEM: ${{ inputs.stem }}
+      MODE: ${{ inputs.mode }}
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -280,19 +407,22 @@ jobs:
           merge-multiple: true
           path: sums
 
-      - name: Check the installers against their build's SHA-256
+      # The inputs were checked by `fetch`, which this run needed to get here.
+      - name: Check the files against their build's SHA-256
         working-directory: out
         run: |
-          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && [ "$TAG" = "v$VERSION" ] || { echo "bad tag"; exit 1; }
           cat ../sums/SHA256SUMS-*.txt > ../all.txt
-          want="Rodex-$VERSION-mac-arm64.dmg Rodex-$VERSION-mac-x64.dmg Rodex-$VERSION-linux-x86_64.AppImage Rodex-$VERSION-linux-amd64.deb"
-          for f in $want; do grep -q "  $f\$" ../all.txt || { echo "no SHA-256 for $f"; exit 1; }; done
-          [ "$(ls | wc -l)" -eq 4 ] || { echo "expected exactly the four installers:"; ls -la; exit 1; }
+          want="$STEM-mac-arm64.update $STEM-mac-x64.update $STEM-linux-x64.update"
+          if [ "$MODE" != bundles ]; then want="$want Rodex-$VERSION-mac-arm64.dmg Rodex-$VERSION-mac-x64.dmg Rodex-$VERSION-linux-x86_64.AppImage Rodex-$VERSION-linux-amd64.deb"; fi
+          n=0
+          for f in $want; do [ -f "$f" ] && grep -q "  $f\$" ../all.txt || { echo "no $f, or no SHA-256 for it"; exit 1; }; n=$((n+1)); done
+          [ "$(ls | wc -l)" -eq "$n" ] || { echo "expected exactly these files: $want"; ls -la; exit 1; }
           shasum -a 256 -c ../all.txt
+          if [ "$MODE" = installers ]; then rm -- *.update; fi
 
       - name: Upload to the release
         working-directory: out
-        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber Rodex-"$VERSION"-mac-arm64.dmg Rodex-"$VERSION"-mac-x64.dmg Rodex-"$VERSION"-linux-x86_64.AppImage Rodex-"$VERSION"-linux-amd64.deb
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *
 
   # The one-line Mac install (site/public/install-mac.sh) on a clean Mac:
   # it installs the published build, without a quarantine flag, and it starts.
