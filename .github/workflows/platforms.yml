@@ -222,11 +222,11 @@ jobs:
       matrix:
         include:
           - { name: mac-arm64, os: macos-15, target: mac, arch: arm64 }
-          # The x64 Node runs under Rosetta, and npm_config_arch below makes
-          # Electron's installer fetch the Intel build (under Rosetta it takes
-          # the arm64 one by itself, whose bytecode an Intel Mac refuses).
-          # scripts/bytecode.js stops when the wrong one ran.
-          - { name: mac-x64, os: macos-15, target: mac, arch: x64 }
+          # A real Intel Mac: its own pool of machines, so the two Mac builds don't
+          # wait for the same ones (GitHub drops a job after 15 minutes without a
+          # machine; it ran on macos-15 under Rosetta until Dec 24 2026).
+          # scripts/bytecode.js stops when the wrong Electron ran.
+          - { name: mac-x64, os: macos-15-intel, target: mac, arch: x64 }
           - { name: linux-x64, os: ubuntu-24.04, target: linux, arch: x64 }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
