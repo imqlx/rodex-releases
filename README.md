@@ -22,11 +22,11 @@
 
 | Platform | Download |
 |---|---|
-| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 164 MB |
-| macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 178 MB |
-| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 184 MB |
-| Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 185 MB |
-| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 156 MB |
+| Windows 10 / 11 (64-bit) | [Rodex-Setup.exe](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-Setup.exe) · Installer (.exe) · 166 MB |
+| macOS 12+ · Apple Silicon (M1 and newer) | [Rodex-mac-arm64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-arm64.dmg) · Disk image (.dmg) · 182 MB |
+| macOS 12+ · Intel | [Rodex-mac-x64.dmg](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-mac-x64.dmg) · Disk image (.dmg) · 187 MB |
+| Linux x64 | [Rodex-linux-x86_64.AppImage](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-x86_64.AppImage) · AppImage (any distro) · 188 MB |
+| Linux x64 | [Rodex-linux-amd64.deb](https://github.com/imqlx/rodex-releases/releases/download/setup/Rodex-linux-amd64.deb) · Debian / Ubuntu (.deb) · 159 MB |
 
 These links always give the newest version. By downloading you agree to the [Terms](https://rodexai.dev/terms) and [Privacy Policy](https://rodexai.dev/privacy).
 
@@ -84,7 +84,26 @@ Free to start with 300 credits a month. Monthly plans (Starter, Pro, Max) are on
 
 Only the one for your computer, from the table above. The other files on the [Releases](https://github.com/imqlx/rodex-releases/releases) page (`.update`, `latest.json`, `.lock.json`) are what Rodex downloads by itself when it updates.
 
-## What's new (current version: 1.0.40)
+## What's new (current version: 1.0.41)
+
+**1.0.41** · Dec 24, 2026
+- A new look: one sidebar, a simpler message box and calmer pages
+- New model menu with every AI's icon, search and an effort slider
+- Claude Opus 5.6 and Sonnet 5.6 are in, and new Claude models show up even when your Claude login has expired
+- Prompt library, Schedules and Checkpoints are full pages now
+- Finished steps fold away under "Worked for", so replies are easier to read
+- Drag the sidebar's edge to make it wider, and pick which pages it shows
+- Rodex asks before it opens files outside your projects instead of failing, and Settings has a File access choice
+- Fixed Roblox uploads after Studio's December update: Rodex names the Studio setting to turn on
+- Upload your own sounds (mp3, ogg, wav, flac)
+- Every kind of PNG can be uploaded
+- All links in chats open now, file links too
+- Messages you steer in reach the reply even while it is only writing or thinking
+- Pictures shown in a reply stay in the chat
+- A ChatGPT usage limit now says which plan you are signed in to, with a Switch account button
+- Fixed screenshots failing with "datamodel_type is required"
+- The Studio panel matches the new look
+- This update downloads the full installer once, later ones are small again
 
 **1.0.40** · Dec 15, 2026
 - Fixed Claude chats failing with "Invalid API key" after signing in
@@ -163,24 +182,5 @@ Only the one for your computer, from the table above. The other files on the [Re
 - Export and import your Rodex setup
 - Better VFX and PBR textures
 - Game thumbnails are back: Rodex stages the shot in Studio, then ChatGPT finishes it
-
-**1.0.35** · Nov 29, 2026
-- Boss mode: give Rodex a doc or a list with /boss and it plans the update, runs teams of chats and keeps them working until it's done
-- Google Docs, Sheets and Slides links in a message are read automatically
-- Auto mode can now pick Grok and Gemini
-- Clear steps when Roblox refuses a mesh upload because a Studio beta setting is off
-- Rodex makes GIFs of what it builds (effects, animations, UI) and reviews them frame by frame
-- Ask Rodex right from the Studio panel
-- Policy check (/policy) looks for things Roblox's rules don't allow
-- A/B tests and live configs for your game (/experiment)
-- Playtest replays: scrub back to the moment a test failed
-- Schedules (/schedule) run jobs on their own, like a nightly check
-- Snapshot debugger in the Editor: breakpoints (F9) show values without freezing the game
-- Chats on the same place take turns playtesting instead of waiting on each other
-- Boss mode: better team reports and quicker testing
-- Studio no longer says Rodex is not responding on big places
-- Up to 12 helpers at once
-- Game thumbnail making is paused while it gets better
-- Tidier chat steps
 
 [All versions](https://github.com/imqlx/rodex-releases/releases)
