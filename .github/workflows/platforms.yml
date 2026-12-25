@@ -279,6 +279,28 @@ jobs:
           node scripts/compile-tree.js bundle "$RUNNER_TEMP/out/$STEM-${{ matrix.name }}.update"
           (cd "$RUNNER_TEMP/out" && shasum -a 256 "$STEM-${{ matrix.name }}.update") | tee "$RUNNER_TEMP/sums/SHA256SUMS-${{ matrix.name }}.txt"
 
+      # app/icon.icon follows the user's icon style on macOS 26 (dark, clear,
+      # tinted). Only Xcode 26's actool compiles it, and that isn't the runners'
+      # default Xcode. If it can't, the build goes on with the plain icon.
+      - name: Pick the Mac icon
+        if: matrix.target == 'mac' && inputs.mode != 'bundles'
+        working-directory: app
+        run: |
+          icon=app/icon.icns
+          xcode=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$xcode" ]; then
+            export DEVELOPER_DIR="$xcode/Contents/Developer"
+            try="$RUNNER_TEMP/icon-try"
+            mkdir -p "$try/out"
+            cp -R app/icon.icon "$try/Icon.icon"
+            if actool "$try/Icon.icon" --compile "$try/out" --output-format human-readable-text --notices --warnings --errors --output-partial-info-plist "$try/out/info.plist" --app-icon Icon --include-all-app-icons --target-device mac --minimum-deployment-target 26.0 --platform macosx && [ -f "$try/out/Assets.car" ] && [ -f "$try/out/Icon.icns" ]; then
+              icon=app/icon.icon
+              echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+            fi
+          fi
+          [ "$icon" = app/icon.icon ] || echo "::warning::The themed Mac icon couldn't be compiled, so this build has the plain one."
+          echo "MAC_ICON=$icon" >> "$GITHUB_ENV"
+
       - name: Build (macOS)
         if: matrix.target == 'mac' && inputs.mode != 'bundles'
         working-directory: app
@@ -305,13 +327,13 @@ jobs:
             cat > build/signed.js <<'JS'
           const base = require('../package.json').build;
           const { identity, ...mac } = base.mac;
-          module.exports = { ...base, afterPack: 'scripts/compile-tree.js', mac: { ...mac, hardenedRuntime: true, entitlements: 'build/entitlements.mac.plist', entitlementsInherit: 'build/entitlements.mac.plist', notarize: true } };
+          module.exports = { ...base, afterPack: 'scripts/compile-tree.js', mac: { ...mac, icon: process.env.MAC_ICON, hardenedRuntime: true, entitlements: 'build/entitlements.mac.plist', entitlementsInherit: 'build/entitlements.mac.plist', notarize: true } };
           JS
             npx electron-builder --config build/signed.js --mac dmg --${{ matrix.arch }} --publish never
           else
             # Unset secrets arrive as empty strings, and an empty CSC_LINK reads as a certificate path.
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --${{ matrix.arch }} -c.afterPack=scripts/compile-tree.js --publish never
+            CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg --${{ matrix.arch }} -c.mac.icon="$MAC_ICON" -c.afterPack=scripts/compile-tree.js --publish never
           fi
 
       - name: Build (Linux)
@@ -353,6 +375,9 @@ jobs:
         working-directory: app/release
         run: |
           APP=$(ls -d mac*/Rodex.app | head -1)
+          if [ "$MAC_ICON" = app/icon.icon ]; then
+            [ -f "$APP/Contents/Resources/Assets.car" ] && [ "$(plutil -extract CFBundleIconName raw -o - "$APP/Contents/Info.plist")" = Icon ] || { echo "the themed icon isn't in the app"; exit 1; }
+          fi
           codesign --verify --deep --strict --verbose=2 "$APP"
           export RODEX_SMOKE=1 RODEX_HOME="$RUNNER_TEMP/rodex-home"
           "$APP/Contents/MacOS/Rodex" | tee smoke.txt
